@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Цифровой двойник локомотива</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <section id="login-view" class="screen screen-login">
+        <div class="auth-card">
+          <p class="eyebrow">Цифровой двойник</p>
+          <h1>Кабина локомотива</h1>
+          <p class="muted">Живая телеметрия, индекс здоровья, алерты, replay и экспорт на одном экране.</p>
+          <form id="login-form">
+            <label>
+              Логин
+              <input id="username" autocomplete="username" placeholder="admin / viewer" />
+            </label>
+            <label>
+              Пароль
+              <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+            </label>
+            <button type="submit">Войти</button>
+          </form>
+          <div id="login-hints" class="hint-list"></div>
+          <p id="login-error" class="error"></p>
+        </div>
+      </section>
+
+      <section id="dashboard-view" class="screen hidden">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Единый экран кабины</p>
+            <h2 id="locomotive-name">Локомотив</h2>
+            <p id="locomotive-meta" class="muted"></p>
+          </div>
+          <div class="topbar-actions">
+            <span id="mode-pill" class="pill">LIVE</span>
+            <span id="connection-pill" class="pill pill-connection">Подключение</span>
+            <span id="last-update" class="muted" style="font-size:12px"></span>
+            <button id="toggle-theme" class="ghost">Тема</button>
+            <button id="toggle-load" class="ghost admin-only hidden">Нагрузка x10</button>
+            <button id="scenario-btn" class="ghost admin-only hidden">Аварийный сценарий</button>
+            <button id="open-export">Экспорт</button>
+            <button id="logout-btn" class="ghost">Выйти</button>
+          </div>
+        </header>
+
+        <main class="grid">
+          <section class="panel hero">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <p class="section-label" style="margin:0">Индекс здоровья</p>
+                <button class="ghost formula-toggle" id="formula-toggle" style="font-size:12px;padding:4px 10px">Как считается?</button>
+              </div>
+              <div id="formula-panel" class="formula-panel hidden">
+                <div class="formula-row"><span>Формула:</span><code>HI = round(100 × Σ(w·score) / Σw) − штрафы</code></div>
+                <div class="formula-row"><span>Штрафы:</span><span>КРИТИЧНО −20 · ВНИМАНИЕ −5 за каждый алерт</span></div>
+                <div class="formula-row"><span>Состояния:</span><span><b style="color:var(--brand)">НОРМА</b> ≥75 · <b style="color:var(--warn)">ВНИМАНИЕ</b> 45–74 · <b style="color:var(--crit)">КРИТИЧНО</b> &lt;45</span></div>
+                <div class="formula-row"><span>Направления:</span><span>WINDOW — норм.диапазон · HIGH_BAD — ниже лучше · LOW_BAD — выше лучше</span></div>
+                <div class="formula-row"><span>Сглаживание:</span><code>EMA α=0.25 — каждый параметр перед оценкой</code></div>
+              </div>
+              <div class="hero-row">
+                <div class="gauge-wrap">
+                  <div class="status-legend">
+                    <span class="legend-item legend-ok">НОРМА ≥75</span>
+                    <span class="legend-item legend-warn">ВНИМАНИЕ 45–74</span>
+                    <span class="legend-item legend-crit">КРИТИЧНО &lt;45</span>
+                  </div>
+                  <svg id="gauge" viewBox="0 0 220 160">
+                    <path class="gauge-bg" d="M 20 140 A 90 90 0 0 1 200 140" />
+                    <path id="gauge-value" class="gauge-value" d="M 20 140 A 90 90 0 0 1 200 140" />
+                    <text id="health-score" x="110" y="106" text-anchor="middle">100</text>
+                    <text id="health-state" x="110" y="126" text-anchor="middle">НОРМА</text>
+                  </svg>
+                </div>
+                <div class="factor-list">
+                  <div class="factor-header">
+                    <h3>Факторы деградации</h3>
+                    <span class="muted">почему индекс изменился</span>
+                  </div>
+                  <div id="top-factors"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel alerts-panel">
+            <div class="panel-head">
+              <h3>Алерты и действия</h3>
+              <span id="alert-count" class="muted"></span>
+            </div>
+            <div id="alerts"></div>
+            <div id="top-actions-list"></div>
+          </section>
+
+          <section class="panel metrics-panel">
+            <div class="panel-head">
+              <h3>Ключевые сигналы</h3>
+              <span class="muted">обновление каждую секунду</span>
+            </div>
+            <div id="metric-cards" class="metric-cards"></div>
+          </section>
+
+          <section class="panel charts-panel">
+            <div class="panel-head">
+              <h3>Тренды и replay</h3>
+              <div class="controls">
+                <select id="window-select">
+                  <option value="5">Последние 5 мин</option>
+                  <option value="15" selected>Последние 15 мин</option>
+                  <option value="30">Последние 30 мин</option>
+                </select>
+                <button id="toggle-replay" class="ghost">Replay</button>
+                <button id="add-marker" class="ghost">Отметить событие</button>
+              </div>
+            </div>
+            <div class="timeline">
+              <input id="timeline" type="range" min="0" max="100" value="100" />
+              <div class="timeline-meta">
+                <span id="timeline-label">Текущий момент</span>
+                <span id="marker-summary"></span>
+              </div>
+            </div>
+            <div class="chart-grid">
+              <div class="chart-card">
+                <div class="chart-title">Температуры и давление</div>
+                <svg id="chart-main" class="chart-svg" viewBox="0 0 640 220"></svg>
+              </div>
+              <div class="chart-card">
+                <div class="chart-title">Тяга и движение</div>
+                <svg id="chart-secondary" class="chart-svg" viewBox="0 0 640 220"></svg>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel route-panel">
+            <div class="panel-head">
+              <h3>Участок пути</h3>
+              <span class="muted">упрощенная схема</span>
+            </div>
+            <div id="route-map" class="route-map"></div>
+            <div id="route-stats" class="route-stats"></div>
+          </section>
+
+          <section class="panel config-panel">
+            <div class="panel-head">
+              <h3>Пороги</h3>
+              <span id="config-role" class="muted"></span>
+            </div>
+            <div id="config-editor"></div>
+            <button id="save-thresholds" class="hidden">Сохранить пороги</button>
+          </section>
+        </main>
+      </section>
+    </div>
+
+    <dialog id="export-dialog">
+      <form method="dialog" class="dialog-card">
+        <h3>Экспорт отчета</h3>
+        <label>
+          Окно
+          <select id="export-minutes">
+            <option value="5">5 мин</option>
+            <option value="15" selected>15 мин</option>
+            <option value="30">30 мин</option>
+          </select>
+        </label>
+        <div id="pdf-mode-badge" class="hidden" style="font-size:12px;color:var(--warn);margin-bottom:8px">
+          ⚠ PDF fallback: weasyprint не установлен — откроется HTML для печати
+        </div>
+        <div class="dialog-actions">
+          <button id="export-csv" value="cancel">CSV</button>
+          <button id="export-pdf" value="cancel">Печатный отчёт</button>
+          <button class="ghost" value="cancel">Закрыть</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="chart-tooltip" class="chart-tooltip" aria-hidden="true"></div>
+    <script src="/static/app.js"></script>
+  </body>
+  </html>
