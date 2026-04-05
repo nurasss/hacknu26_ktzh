@@ -149,3 +149,4 @@ flowchart LR
 | **Метрики сервиса** | Observability | ✅ `/api/metrics` | Аптайм, WS, БД, burst, EMA α |
 | **Адаптивный UI** | Mobile/desktop | ✅ CSS Grid + media queries | ≤1100px / ≤720px |
 | **Архитектура** | Backend-логика | ⚠️ Монолитный MVP (один процесс) | Подходит для демо; для prod — разделить Simulator → отдельный сервис |
+# hacknu26_ktzh
